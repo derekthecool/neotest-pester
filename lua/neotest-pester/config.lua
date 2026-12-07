@@ -31,7 +31,7 @@ local M = {}
 ---@field ExcludeTag? string[] Tags of Describe, Context or It to be excluded from the run. Default: {}
 ---@field Line? string[] Filter by file and scriptblock start line, useful to run parsed tests programmatically. Example: 'C:\tests\file1.Tests.ps1:37'. Default: {}
 ---@field ExcludeLine? string[] Exclude by file and scriptblock start line, takes precedence over Line. Default: {}
----@field FullName? string[] Full name of test with -like wildcards, joined by dot. Example: '*.describe Get-Item.test1'. Default: {}
+---@field FullName? string[] INCLUDE filter: full name of test with -like wildcards (not regex), joined by dot. Example: '*.describe Get-Item.test1'. Setting this replaces the per-position filter neotest-pester builds; to exclude tests by name use neotest-pester.Config.exclude_test_patterns instead. Default: {}
 
 ---@class (exact) PesterConfiguration.CodeCoverage
 ---@field Enabled? boolean Enable CodeCoverage. Default: false
@@ -90,6 +90,7 @@ local M = {}
 ---@field pwsh_path? string Path to pwsh executable. Default: "pwsh"
 ---@field pester_configuration? PesterConfiguration PesterConfiguration overrides (merged into generated config)
 ---@field timeout_ms? number Milliseconds to wait before timing out. Default: 150000
+---@field exclude_test_patterns? string[] Lua patterns matched against Describe/It names; matches are hidden from the tree and excluded from runs (via Filter.ExcludeLine). Default: {}
 ---@field dap_settings? neotest-pester.DapSettings DAP debug configuration
 
 ---@type neotest-pester.Config
@@ -97,6 +98,7 @@ local default_config = {
   timeout_ms = 5 * 30 * 1000,
   pwsh_path = "pwsh",
   pester_configuration = {},
+  exclude_test_patterns = {},
   dap_settings = {},
 }
 

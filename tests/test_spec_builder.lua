@@ -230,4 +230,78 @@ T["build_dap_script.uses_new_pester_configuration"] = function()
   end)
 end
 
+-- ── exclusions ───────────────────────────────────────────────────────────────
+
+T["is_excluded_name.matches_pattern_in_quoted_name"] = function()
+  eq(true, builder.is_excluded_name("'skip þ me'", { "þ" }))
+end
+
+T["is_excluded_name.no_match"] = function()
+  eq(false, builder.is_excluded_name("'normal test'", { "þ" }))
+end
+
+T["is_excluded_name.no_patterns"] = function()
+  eq(false, builder.is_excluded_name("'skip þ me'", {}))
+  eq(false, builder.is_excluded_name("'skip þ me'", nil))
+end
+
+local function sample_positions(path)
+  return {
+    { type = "file", path = path, name = "x.Tests.ps1", range = { 0, 0, 30, 0 } },
+    { type = "namespace", path = path, name = "'Keep'", range = { 0, 0, 10, 1 } },
+    { type = "test", path = path, name = "'keep me'", range = { 1, 4, 3, 5 } },
+    { type = "test", path = path, name = "'drop þ me'", range = { 4, 4, 6, 5 } },
+    { type = "namespace", path = path, name = "'Drop þ block'", range = { 12, 0, 20, 1 } },
+    { type = "test", path = path, name = "'child of dropped'", range = { 13, 4, 15, 5 } },
+    { type = "test", path = path, name = "'after'", range = { 22, 0, 24, 1 } },
+  }
+end
+
+T["partition_positions.drops_matches_and_their_children"] = function()
+  local path = test_path("x.Tests.ps1")
+  local kept, excluded = builder.partition_positions(sample_positions(path), { "þ" })
+  eq({ "x.Tests.ps1", "'Keep'", "'keep me'", "'after'" }, vim.tbl_map(function(p)
+    return p.name
+  end, kept))
+  eq({ "'drop þ me'", "'Drop þ block'" }, vim.tbl_map(function(p)
+    return p.name
+  end, excluded))
+end
+
+T["partition_positions.no_patterns_keeps_all"] = function()
+  local path = test_path("x.Tests.ps1")
+  local kept, excluded = builder.partition_positions(sample_positions(path), {})
+  eq(7, #kept)
+  eq(0, #excluded)
+end
+
+T["exclude_lines.one_based_path_line"] = function()
+  local path = test_path("x.Tests.ps1")
+  local _, excluded = builder.partition_positions(sample_positions(path), { "þ" })
+  eq({ path .. ":5", path .. ":13" }, builder.exclude_lines(excluded))
+end
+
+T["build_pester_config.exclude_lines.sets_exclude_line"] = function()
+  local path = test_path()
+  local pos = { type = "file", path = path, id = path }
+  local cfg = builder.build_pester_config(pos, default_config(), { path .. ":5" })
+  eq({ path .. ":5" }, cfg.Filter.ExcludeLine)
+  eq(nil, cfg.Filter.FullName)
+end
+
+T["build_pester_config.exclude_lines.empty_sets_nothing"] = function()
+  local path = test_path()
+  local pos = { type = "file", path = path, id = path }
+  local cfg = builder.build_pester_config(pos, default_config(), {})
+  eq(nil, cfg.Filter)
+end
+
+T["build_pester_config.exclude_lines.keeps_namespace_fullname"] = function()
+  local path = test_path()
+  local pos = { type = "namespace", path = path, id = path .. "::'Describe Block'" }
+  local cfg = builder.build_pester_config(pos, default_config(), { path .. ":5" })
+  eq({ "Describe Block*" }, cfg.Filter.FullName)
+  eq({ path .. ":5" }, cfg.Filter.ExcludeLine)
+end
+
 return T

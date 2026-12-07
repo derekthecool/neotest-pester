@@ -23,6 +23,15 @@ T["config.defaults.pester_configuration"] = function()
   eq({}, config.get_config().pester_configuration)
 end
 
+T["config.defaults.exclude_test_patterns"] = function()
+  eq({}, config.get_config().exclude_test_patterns)
+end
+
+T["config.setup.exclude_test_patterns"] = function()
+  config.setup({ exclude_test_patterns = { "þ" } })
+  eq({ "þ" }, config.get_config().exclude_test_patterns)
+end
+
 T["config.defaults.dap_settings"] = function()
   eq({}, config.get_config().dap_settings)
 end

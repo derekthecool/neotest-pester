@@ -88,6 +88,58 @@ T["interface.discover_positions"] = function()
   end)
 end
 
+---Run an async function inside nio and wait for its result.
+local function run_async(fn)
+  local done, result = false, nil
+  require("nio").run(function()
+    result = fn()
+    done = true
+  end)
+  vim.wait(10000, function()
+    return done
+  end, 20)
+  return result
+end
+
+local function test_names(tree)
+  local names = {}
+  for _, pos in tree:iter() do
+    if pos.type == "test" then
+      names[#names + 1] = pos.name
+    end
+  end
+  return names
+end
+
+T["interface.discover_positions.exclude_test_patterns"] = function()
+  if not pcall(vim.treesitter.language.add, "powershell") then
+    return
+  end
+  local config = require("neotest-pester.config")
+  local file = vim.fs.normalize(vim.fn.tempname() .. ".Tests.ps1")
+  vim.fn.writefile({
+    "Describe 'Block' {",
+    "    It 'keep me' { $true | Should -BeTrue }",
+    "    It 'skip þ me' { $true | Should -BeFalse }",
+    "}",
+  }, file)
+
+  config.setup({})
+  local all = test_names(run_async(function()
+    return plugin.discover_positions(file)
+  end))
+  eq({ "'keep me'", "'skip þ me'" }, all)
+
+  config.setup({ exclude_test_patterns = { "þ" } })
+  local filtered = test_names(run_async(function()
+    return plugin.discover_positions(file)
+  end))
+  eq({ "'keep me'" }, filtered)
+
+  config.reset()
+  vim.fn.delete(file)
+end
+
 T["interface.build_spec"] = function()
   eq("function", type(plugin.build_spec))
 end

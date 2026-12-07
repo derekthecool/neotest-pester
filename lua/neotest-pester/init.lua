@@ -48,13 +48,7 @@ function PesterNeotestAdapter.is_test_file(file_path)
   return vim.endswith(file_path, ".Tests.ps1")
 end
 
----Given a file path, parse all the tests within it using treesitter.
----@async
----@param file_path string Absolute file path
----@return neotest.Tree | nil
-function PesterNeotestAdapter.discover_positions(file_path)
-  local lib = require("neotest.lib")
-  local pester_treesitter_query = [[
+local pester_treesitter_query = [[
 ;; pester describe blocks
 (command
   (command_name)@function_name (#match? @function_name "[Dd][Ee][Ss][Cc][Rr][Ii][Bb][Ee]")
@@ -83,7 +77,74 @@ function PesterNeotestAdapter.discover_positions(file_path)
   )
 )@test.definition
 ]]
-  return lib.treesitter.parse_positions(file_path, pester_treesitter_query)
+
+---Parse a file and split out positions matching `exclude_test_patterns`.
+---@async
+---@param file_path string
+---@return neotest.Tree | nil tree Tree without excluded positions
+---@return table[] excluded Positions whose names matched an exclude pattern
+local function parse_with_exclusions(file_path)
+  local lib = require("neotest.lib")
+  local spec_builder = require("neotest-pester.spec_builder")
+  local patterns = config.get_config().exclude_test_patterns
+
+  local tree = lib.treesitter.parse_positions(file_path, pester_treesitter_query)
+  if not tree or not patterns or #patterns == 0 then
+    return tree, {}
+  end
+
+  local positions = {}
+  for _, pos in tree:iter() do
+    local copy = vim.deepcopy(pos)
+    copy.id = nil
+    positions[#positions + 1] = copy
+  end
+
+  local kept, excluded = spec_builder.partition_positions(positions, patterns)
+  if #excluded == 0 then
+    return tree, {}
+  end
+  return lib.positions.parse_tree(kept, {}), excluded
+end
+
+---Given a file path, parse all the tests within it using treesitter.
+---@async
+---@param file_path string Absolute file path
+---@return neotest.Tree | nil
+function PesterNeotestAdapter.discover_positions(file_path)
+  local tree = parse_with_exclusions(file_path)
+  return tree
+end
+
+---Collect Pester ExcludeLine entries for every file a run will touch.
+---@async
+---@param tree neotest.Tree
+---@return string[]
+local function collect_exclude_lines(tree)
+  local spec_builder = require("neotest-pester.spec_builder")
+  local position = tree:data()
+  local patterns = config.get_config().exclude_test_patterns
+  if position.type == "test" or not patterns or #patterns == 0 then
+    return {}
+  end
+
+  local files = {}
+  if position.type == "dir" then
+    for _, pos in tree:iter() do
+      if pos.type == "file" then
+        files[#files + 1] = pos.path
+      end
+    end
+  else
+    files[1] = position.path
+  end
+
+  local lines = {}
+  for _, file in ipairs(files) do
+    local _, excluded = parse_with_exclusions(file)
+    vim.list_extend(lines, spec_builder.exclude_lines(excluded))
+  end
+  return lines
 end
 
 ---Build the run specification for executing tests.
@@ -102,8 +163,9 @@ function PesterNeotestAdapter.build_spec(args)
   local cfg = config.get_config()
   local position = tree:data()
   local results_path = nio.fn.tempname()
+  local exclude_lines = collect_exclude_lines(tree)
 
-  local ps_script = spec_builder.build_script(position, results_path, cfg)
+  local ps_script = spec_builder.build_script(position, results_path, cfg, exclude_lines)
   logger.debug("neotest-pester: ps_script: ", ps_script)
 
   local run_spec = {
@@ -119,7 +181,7 @@ function PesterNeotestAdapter.build_spec(args)
     local script_file = nio.fn.tempname() .. ".ps1"
     local f = io.open(script_file, "w")
     if f then
-      f:write(spec_builder.build_dap_script(position, results_path, cfg))
+      f:write(spec_builder.build_dap_script(position, results_path, cfg, exclude_lines))
       f:close()
     end
 
