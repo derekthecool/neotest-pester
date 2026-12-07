@@ -34,6 +34,23 @@ T["interface.root.finds_root_from_subdirectory"] = function()
   end)
 end
 
+T["interface.root.native_separators_from_subdirectory"] = function()
+  -- Regression: a forward-slash root on Windows made neotest create a duplicate
+  -- adapter tree, because buffer paths use backslashes.
+  local lib = require("neotest.lib")
+  local current_dir = vim.fn.getcwd()
+  -- vim.fs.parents() (used by match_root_pattern) yields forward slashes; feed
+  -- one in directly so the test does not depend on the neotest version.
+  local forward = current_dir:gsub("\\", "/")
+  local root = plugin.root(forward)
+  if lib.files.sep == "\\" then
+    eq(current_dir, root)
+    eq(nil, root:find("/", 1, true))
+  else
+    eq(forward, root)
+  end
+end
+
 T["interface.root.returns_nil_if_passed_nil"] = function()
   eq(nil, plugin.root())
 end

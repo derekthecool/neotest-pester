@@ -16,7 +16,15 @@ function PesterNeotestAdapter.root(dir)
     return nil
   end
   local lib = require("neotest.lib")
-  return lib.files.match_root_pattern(".git")(dir) or dir
+  local root = lib.files.match_root_pattern(".git")(dir) or dir
+  -- match_root_pattern returns vim.fs.parents() output (forward slashes) when the
+  -- root is above `dir`. On Windows neotest compares roots against backslash buffer
+  -- paths with vim.startswith, so a "/" root makes it register a second adapter
+  -- instance for every open test file. Return OS-native separators.
+  if lib.files.sep == "\\" then
+    root = root:gsub("/", "\\")
+  end
+  return root
 end
 
 ---Filter directories when searching for test files.
