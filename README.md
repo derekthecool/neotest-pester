@@ -52,6 +52,9 @@ require("neotest").setup({
         -- Path to pwsh executable (default: "pwsh")
         pwsh_path = "pwsh",
 
+        -- Lua patterns: Describe/It names that match are hidden and excluded from runs
+        exclude_test_patterns = { "þ" },
+
         -- PesterConfiguration overrides (merged into generated config)
         -- These map directly to Pester 5's New-PesterConfiguration fields.
         -- See: https://pester.dev/docs/usage/configuration
@@ -80,7 +83,8 @@ require("neotest").setup({
 | Option                 | Type     | Default  | Description                                                                                               |
 | ---------------------- | -------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | `pwsh_path`            | `string` | `"pwsh"` | Path to PowerShell executable. Use `"powershell"` for Windows PowerShell 5.1.                             |
-| `pester_configuration` | `table`  | `{}`     | PesterConfiguration overrides merged into the generated config. Maps to `New-PesterConfiguration` fields. |
+| `exclude_test_patterns` | `string[]` | `{}`  | Lua patterns matched against `Describe`/`It` names. Matches are hidden from the tree and skipped in runs via `Filter.ExcludeLine`. |
+| `pester_configuration` | `table`  | `{}`     | PesterConfiguration overrides merged into the generated config. Maps to `New-PesterConfiguration` fields. `Filter.FullName` is an include filter and replaces the adapter's own per-test filter; use `exclude_test_patterns` to exclude. |
 | `dap_settings`         | `table`  | `{}`     | DAP configuration for debug test runs. Merged into the default strategy config.                           |
 | `timeout_ms`           | `number` | `150000` | Milliseconds before timing out a test run.                                                                |
 
