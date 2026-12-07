@@ -103,6 +103,22 @@ require("neotest").run.run(vim.fn.expand("%"))
 require("neotest").run.run({ strategy = "dap" })
 ```
 
+### Watch mode
+
+`require("neotest").watch.toggle(vim.fn.expand("%"))` reruns tests when the test file or a file it calls into is saved. It needs a PowerShell LSP attached (e.g. PowerShell Editor Services) and a symbol query, which neotest doesn't ship for PowerShell yet. Add it to neotest's config:
+
+```lua
+require("neotest").setup({
+  watch = {
+    symbol_queries = {
+      powershell = [[ (command (command_name) @symbol) ]],
+    },
+  },
+})
+```
+
+On current neotest releases, user queries are only honored once [nvim-neotest/neotest#638](https://github.com/nvim-neotest/neotest/pull/638) lands, and on Windows dependency files are only detected with [#613](https://github.com/nvim-neotest/neotest/pull/613).
+
 ## How It Works
 
 The adapter uses treesitter to parse `Describe` and `It` blocks from `*.Tests.ps1` files. Test execution builds a `PesterConfiguration` object as a Lua table, serializes it to JSON, and passes it to PowerShell via `ConvertFrom-Json -AsHashtable` and `New-PesterConfiguration`. Results are written to a temp file as JSON and parsed back into neotest's result format.
