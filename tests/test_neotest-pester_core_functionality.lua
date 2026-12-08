@@ -119,7 +119,9 @@ local function test_names(tree)
 end
 
 T["interface.discover_positions.exclude_test_patterns"] = function()
-  if not pcall(vim.treesitter.language.add, "powershell") then
+  -- language.add returns nil (no error) for a missing parser on nvim 0.11+, so probe
+  -- with get_string_parser like the discover_positions test does.
+  if not pcall(vim.treesitter.get_string_parser, "", "powershell") then
     return
   end
   local config = require("neotest-pester.config")
