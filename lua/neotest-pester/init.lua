@@ -3,6 +3,11 @@
 
 local config = require("neotest-pester.config")
 
+-- Neovim detects *.ps1 as filetype "ps1", but the treesitter parser is named
+-- "powershell". nvim-treesitter registers this mapping from its plugin/ files,
+-- which don't always run (e.g. plugins appended to 'rtp' after startup).
+vim.treesitter.language.register("powershell", "ps1")
+
 ---@type neotest.Adapter
 local PesterNeotestAdapter = { name = "neotest-pester" }
 
@@ -23,6 +28,11 @@ function PesterNeotestAdapter.root(dir)
   -- instance for every open test file. Return OS-native separators.
   if lib.files.sep == "\\" then
     root = root:gsub("/", "\\")
+  end
+  -- Some Neovim versions keep a trailing separator; neotest roots have none.
+  -- Leave filesystem roots ("/", "C:\") alone.
+  if not root:match("^%a:[/\\]$") and root ~= "/" then
+    root = root:gsub("[/\\]+$", "")
   end
   return root
 end

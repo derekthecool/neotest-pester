@@ -34,6 +34,13 @@ T["interface.root.finds_root_from_subdirectory"] = function()
   end)
 end
 
+T["interface.root.strips_trailing_separator"] = function()
+  local lib = require("neotest.lib")
+  local current_dir = vim.fn.getcwd()
+  local root = plugin.root(current_dir .. lib.files.sep)
+  eq(nil, root:find("[/\\]$"))
+end
+
 T["interface.root.native_separators_from_subdirectory"] = function()
   -- Regression: a forward-slash root on Windows made neotest create a duplicate
   -- adapter tree, because buffer paths use backslashes.
